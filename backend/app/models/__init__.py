@@ -1,1 +1,3 @@
-# Models will be added in future phases.
+from app.core.database import Base
+
+__all__ = ["Base"]
