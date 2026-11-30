@@ -15,6 +15,9 @@ CivicVoice is a phase-one foundation for an AI-powered election observation and 
 - Reviewers: `POST /api/observations/{id}/review` with a decision and note
 - `GET /api/health`
 
+## Phone pilot
+The Twilio call entry and multilingual voice prototype is described in [backend/voice.md](backend/voice.md). It uses Twilio bidirectional Media Streams, Google Cloud Speech-to-Text and Gemini, and Azure Speech. It is configured through deployment secrets and needs provider accounts plus a public HTTPS/WSS backend. Use a number that callers in Nigeria can reach; an international Twilio number may incur international call charges. The five language workflows and speech quality require fluent-speaker testing before a public trial.
+
 ## Invite accounts
 From `backend` with `JWT_SECRET_KEY` configured:
 ```bash
