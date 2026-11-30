@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     google_cloud_project: str = ""
     google_cloud_location: str = "europe-west4"
-    gemini_text_model: str = "gemini-2.5-flash"
+    gemini_text_model: str = "gemini-3.5-flash"
     azure_speech_key: str = ""
     azure_speech_region: str = ""
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
