@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { ApiStatusCard } from "../components/ApiStatusCard";
 import { useApiHealth } from "../hooks/useApiHealth";
-import { getObservations, submitObservation } from "../services/observationsService";
+import { getObservations, reviewObservation, submitObservation } from "../services/observationsService";
 import { observationCategories, type Observation, type ObservationCategory, type ObservationCreate } from "../types/observations";
 
 function parseApiDate(value: string) {
@@ -37,7 +37,7 @@ function locationLabel(observation: Observation) {
   ].filter(Boolean).join(" · ");
 }
 
-export function DashboardPage() {
+export function DashboardPage({ token, userRole }: { token: string; userRole: "observer" | "reviewer" }) {
   const apiStatus = useApiHealth();
   const [observations, setObservations] = useState<Observation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +52,7 @@ export function DashboardPage() {
     setLoading(true);
     setLoadError("");
     try {
-      setObservations(await getObservations());
+      setObservations(await getObservations(token));
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Could not load observations");
     } finally {
@@ -62,7 +62,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     void refreshObservations();
-  }, []);
+  }, [token]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +85,7 @@ export function DashboardPage() {
     setFormError("");
     setSuccessMessage("");
     try {
-      const created = await submitObservation(payload);
+      const created = await submitObservation(payload, token);
       setObservations((current) => [created, ...current]);
       form.reset();
       setSuccessMessage("Report received. It is marked unverified until a reviewer checks it.");
@@ -93,6 +93,17 @@ export function DashboardPage() {
       setFormError(error instanceof Error ? error.message : "Could not submit this report");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleReview(id: number, decision: "verified" | "rejected") {
+    const note = window.prompt("Add a short review note (at least 5 characters):");
+    if (note === null || note.trim().length < 5) return;
+    try {
+      const updated = await reviewObservation(id, decision, note.trim(), token);
+      setObservations((items) => items.map((item) => item.id === id ? updated : item));
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not save the review");
     }
   }
 
@@ -246,7 +257,7 @@ export function DashboardPage() {
               {submitting ? "Submitting report…" : "Submit for review"}
             </button>
             <p className="text-center text-xs leading-5 text-slate-500">
-              Reports are stored as unverified. This early prototype does not yet include sign-in or reviewer permissions.
+              Reports are stored as unverified until a reviewer records a decision.
             </p>
           </form>
         </div>
@@ -255,7 +266,7 @@ export function DashboardPage() {
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-5 sm:px-6">
             <div>
               <h2 id="reports-heading" className="text-lg font-semibold text-slate-950">Observation queue</h2>
-              <p className="mt-1 text-sm text-slate-500">Latest 50 submissions, clearly marked for review</p>
+              <p className="mt-1 text-sm text-slate-500">Latest submissions · reviewer decisions require a note</p>
             </div>
             <button type="button" onClick={() => void refreshObservations()} disabled={loading} aria-label="Refresh observations" className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50">
               <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" />
@@ -336,8 +347,8 @@ export function DashboardPage() {
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                         {category?.label ?? "Other"}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Unverified
+                      <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold " + (observation.status === "verified" ? "bg-emerald-50 text-emerald-800" : observation.status === "rejected" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800")}>
+                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> {observation.status === "verified" ? "Verified" : observation.status === "rejected" ? "Rejected" : "Unverified"}
                       </span>
                     </div>
                     <h3 className="mt-3 font-semibold leading-6 text-slate-900">{observation.summary}</h3>
@@ -347,6 +358,10 @@ export function DashboardPage() {
                       <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />Observed {formatDate(observation.observed_at)}</span>
                       <span className="inline-flex items-center gap-1.5"><ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />Submitted {formatDate(observation.created_at)}</span>
                     </div>
+                    {userRole === "reviewer" && observation.status === "unverified" && <div className="mt-4 flex gap-2">
+                      <button type="button" onClick={() => void handleReview(observation.id, "verified")} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white">Verify with note</button>
+                      <button type="button" onClick={() => void handleReview(observation.id, "rejected")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-800">Reject with note</button>
+                    </div>}
                   </li>
                 );
               })}
