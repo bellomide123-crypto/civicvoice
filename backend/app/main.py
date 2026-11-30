@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
+from app.api.observations import router as observations_router
 from app.core.config import settings
 from app.core.database import engine
 from app.models import Base
@@ -17,5 +18,6 @@ app.add_middleware(
 )
 
 app.include_router(health_router)
+app.include_router(observations_router)
 
 Base.metadata.create_all(bind=engine)

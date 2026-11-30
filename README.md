@@ -2,23 +2,33 @@
 
 CivicVoice is a phase-one foundation for an AI-powered election observation and citizen information platform in Nigeria.
 
-## Phase 1 scope
+## Current workflow: observation intake
 
-- FastAPI backend with health endpoint and SQLite/SQLAlchemy setup
-- React, TypeScript, Vite, Tailwind CSS, and Lucide frontend
-- API connection status in a professional dashboard shell
-- Modular structure prepared for future observer, reviewer, and citizen features
+The dashboard now supports a first human-reviewed reporting workflow:
+
+- Submit an observation with state, local government area, ward, optional public polling-unit reference, category, observed time, summary, and details.
+- Read the latest submitted observations from the SQLite-backed API.
+- Every report is marked `unverified`; the dashboard does not present submissions as official findings.
+- The form does not ask for a reporter's name, phone number, voter ID, or account.
+
+API endpoints:
+
+- `GET /api/observations` returns the latest reports. Optional filters: `state`, `category`, and `limit`.
+- `POST /api/observations` stores a report with the initial `unverified` status.
+- `GET /api/health` reports backend status.
+
+## Prototype boundary
+
+This prototype has no sign-in, reviewer permissions, or abuse controls yet. Run it locally during development and do not expose observation intake to the public internet until authentication, rate limiting, and review permissions are in place. Do not enter personal or identifying details in report text.
 
 ## Repository structure
 
-```text
 civicvoice/
 ├── backend/
 ├── frontend/
 ├── docs/
 ├── .gitignore
 └── README.md
-```
 
 ## Prerequisites
 
@@ -28,32 +38,18 @@ civicvoice/
 
 ## Backend setup
 
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
+From the repository root:
 
-Health endpoint: `http://localhost:8000/api/health`
+1. Enter `backend` and create/activate a Python virtual environment.
+2. Install dependencies with `pip install -r requirements.txt`.
+3. Copy `.env.example` to `.env`.
+4. Run `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`.
 
-Run backend tests:
-
-```bash
-cd backend
-pytest
-```
+The health endpoint is `http://localhost:8000/api/health`.
 
 ## Frontend setup
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
+From the repository root, enter `frontend`, run `npm install`, copy `.env.example` to `.env`, and run `npm run dev`.
 
 Open `http://localhost:5173`.
 
@@ -64,7 +60,8 @@ Backend values are in `backend/.env.example`. The frontend API URL is `VITE_API_
 ## Architectural decisions
 
 - Pydantic Settings provides typed environment loading.
-- SQLAlchemy uses SQLite for development and exposes a session dependency for future APIs.
+- SQLAlchemy uses SQLite for development and exposes a session dependency.
 - FastAPI routers keep system and domain endpoints modular.
 - Tailwind CSS v4 is integrated through the official Vite plugin.
-- No authentication or fake election data is included in this phase.
+- Reports start unverified, and no sample election reports are seeded.
+- Authentication and reviewer controls remain future work before public deployment.
