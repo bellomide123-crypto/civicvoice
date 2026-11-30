@@ -4,6 +4,7 @@ import html
 import json
 import queue
 import threading
+import time
 from typing import Any
 
 import httpx
@@ -32,6 +33,8 @@ LANGUAGES = {
     "5": {"key": "english", "stt": "en-US", "tts": "en-NG"},
 }
 DISPLAY_LANGUAGE = {"yoruba": "Yoruba", "igbo": "Igbo", "hausa": "Hausa", "pidgin": "Nigerian Pidgin", "english": "English"}
+VOICE_CACHE: dict[str, str] = {}
+MAX_CALL_SECONDS = 300
 VOICE_NOTICE = (
     "This is CivicVoice, an automated AI assistant. Your speech will be processed by Google and Microsoft services "
     "so the assistant can understand and reply. We do not record the call. If you choose to submit an observation, "
@@ -107,11 +110,14 @@ async def _tts(text: str, locale: str) -> bytes:
     endpoint = f"https://{settings.azure_speech_region}.tts.speech.microsoft.com"
     headers = {"Ocp-Apim-Subscription-Key": settings.azure_speech_key}
     async with httpx.AsyncClient(timeout=25) as client:
-        voices_response = await client.get(endpoint + "/cognitiveservices/voices/list", headers=headers)
-        voices_response.raise_for_status()
-        voice = next((item["ShortName"] for item in voices_response.json() if item.get("Locale") == locale), None)
+        voice = VOICE_CACHE.get(locale)
         if voice is None:
-            raise RuntimeError(f"Azure Speech has no voice for {locale}")
+            voices_response = await client.get(endpoint + "/cognitiveservices/voices/list", headers=headers)
+            voices_response.raise_for_status()
+            voice = next((item["ShortName"] for item in voices_response.json() if item.get("Locale") == locale), None)
+            if voice is None:
+                raise RuntimeError(f"Azure Speech has no voice for {locale}")
+            VOICE_CACHE[locale] = voice
         ssml = f'<speak version="1.0" xml:lang="{locale}" xmlns="http://www.w3.org/2001/10/synthesis"><voice name="{voice}">{html.escape(text)}</voice></speak>'
         result = await client.post(
             endpoint + "/cognitiveservices/v1",
@@ -202,8 +208,11 @@ async def voice_stream(websocket: WebSocket):
         await websocket.close(code=1008)
         return
     await websocket.accept()
+    call_started = time.monotonic()
     audio_queue = None
     worker = None
+    reader_task = None
+    transcript_task = None
     try:
         start = json.loads(await websocket.receive_text())
         if start.get("event") != "start":
@@ -229,7 +238,14 @@ async def voice_stream(websocket: WebSocket):
         reader_task = asyncio.create_task(websocket.receive_text())
         transcript_task = asyncio.create_task(transcripts.get())
         while True:
-            done, _ = await asyncio.wait((reader_task, transcript_task), return_when=asyncio.FIRST_COMPLETED)
+            remaining = MAX_CALL_SECONDS - (time.monotonic() - call_started)
+            if remaining <= 0:
+                await _send_audio(websocket, await _tts("This call has reached its time limit. Goodbye.", lang["tts"]), stream_sid)
+                break
+            done, _ = await asyncio.wait((reader_task, transcript_task), timeout=remaining, return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                await _send_audio(websocket, await _tts("This call has reached its time limit. Goodbye.", lang["tts"]), stream_sid)
+                break
             if reader_task in done:
                 event = json.loads(reader_task.result())
                 reader_task = asyncio.create_task(websocket.receive_text())
@@ -285,6 +301,9 @@ async def voice_stream(websocket: WebSocket):
         except Exception:
             pass
     finally:
+        for task in (reader_task, transcript_task):
+            if task is not None and not task.done():
+                task.cancel()
         if audio_queue is not None:
             try:
                 audio_queue.put_nowait(None)
