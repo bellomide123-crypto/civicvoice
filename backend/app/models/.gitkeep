@@ -1,0 +1,2 @@
+# SQLAlchemy
+# Declarative models can inherit app.core.database.Base.
