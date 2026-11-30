@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   MapPin,
   RefreshCw,
+  Search,
   Send,
   ShieldAlert,
 } from "lucide-react";
@@ -44,6 +45,8 @@ export function DashboardPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<ObservationCategory | "all">("all");
 
   async function refreshObservations() {
     setLoading(true);
@@ -99,6 +102,20 @@ export function DashboardPage() {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleObservations = observations.filter((item) => {
+    const matchesCategory = categoryFilter === "all" || item.category === categoryFilter;
+    const searchableText = [
+      item.summary,
+      item.details,
+      item.state,
+      item.local_government_area,
+      item.ward,
+      item.polling_unit_reference ?? "",
+    ].join(" ").toLowerCase();
+    return matchesCategory && (!normalizedSearch || searchableText.includes(normalizedSearch));
+  });
 
   const todayCount = observations.filter((item) => {
     const createdKey = new Intl.DateTimeFormat("en-CA", {
@@ -238,12 +255,42 @@ export function DashboardPage() {
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-5 sm:px-6">
             <div>
               <h2 id="reports-heading" className="text-lg font-semibold text-slate-950">Observation queue</h2>
-              <p className="mt-1 text-sm text-slate-500">Latest submissions, clearly marked for review</p>
+              <p className="mt-1 text-sm text-slate-500">Latest 50 submissions, clearly marked for review</p>
             </div>
             <button type="button" onClick={() => void refreshObservations()} disabled={loading} aria-label="Refresh observations" className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50">
               <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" />
             </button>
           </div>
+
+          <div className="grid gap-3 border-b border-slate-100 p-5 sm:grid-cols-[minmax(0,1fr)_210px] sm:px-6">
+            <label className="relative block">
+              <span className="sr-only">Search observations</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search summary or location"
+                className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+              />
+            </label>
+            <label className="block">
+              <span className="sr-only">Filter by category</span>
+              <select
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value as ObservationCategory | "all")}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+              >
+                <option value="all">All categories</option>
+                {observationCategories.map((category) => (
+                  <option key={category.value} value={category.value}>{category.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="border-b border-slate-100 px-5 py-2 text-xs text-slate-500 sm:px-6">
+            {visibleObservations.length} shown · {observations.length} loaded
+          </p>
 
           {loadError && (
             <div role="alert" className="m-5 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -256,19 +303,32 @@ export function DashboardPage() {
             <div className="flex items-center justify-center gap-2 px-6 py-16 text-sm text-slate-500">
               <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading observations…
             </div>
-          ) : observations.length === 0 ? (
+          ) : visibleObservations.length === 0 ? (
             <div className="px-6 py-14 text-center">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
                 <ClipboardList className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-4 font-semibold text-slate-900">No reports yet</h3>
+              <h3 className="mt-4 font-semibold text-slate-900">
+                {observations.length === 0 ? "No reports yet" : "No matching reports"}
+              </h3>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                Submitted observations will appear here. The workspace uses live reports and does not add sample election data.
+                {observations.length === 0
+                  ? "Submitted observations will appear here. The workspace uses live reports and does not add sample election data."
+                  : "Try another search or category to find a report in the latest batch."}
               </p>
+              {observations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); setCategoryFilter("all"); }}
+                  className="mt-4 text-sm font-semibold text-emerald-800 underline underline-offset-4"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {observations.map((observation) => {
+              {visibleObservations.map((observation) => {
                 const category = observationCategories.find((item) => item.value === observation.category);
                 return (
                   <li key={observation.id} className="px-5 py-5 sm:px-6">
