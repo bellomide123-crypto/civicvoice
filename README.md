@@ -17,6 +17,10 @@ API endpoints:
 - `POST /api/observations` stores a report with the initial `unverified` status.
 - `GET /api/health` reports backend status.
 
+## Citizen resources
+
+The Citizen resources page links directly to INEC voter education, polling unit lookup, voter status, election calendar, and regulations pages. It does not collect or store voter identification details. See [docs/citizen-resources.md](docs/citizen-resources.md) for the source list.
+
 ## Prototype boundary
 
 This prototype has no sign-in, reviewer permissions, or abuse controls yet. Run it locally during development and do not expose observation intake to the public internet until authentication, rate limiting, and review permissions are in place. Do not enter personal or identifying details in report text.
