@@ -2,69 +2,30 @@
 
 CivicVoice is a phase-one foundation for an AI-powered election observation and citizen information platform in Nigeria.
 
-## Phase 1 scope
+## Invite-only observation workflow
+- Invited observers submit reports; all reports start as `unverified`.
+- Reviewers may verify or reject a report with a required note. Decisions are stored in an append-only review table.
+- The reporting form does not ask for names, phone numbers, voter IDs, or reporter accounts.
+- Citizen resources stay public and link to official INEC pages.
+- No self-registration exists. The frontend keeps the expiring access token in memory; refreshing or signing out clears it.
 
-- FastAPI backend with health endpoint and SQLite/SQLAlchemy setup
-- React, TypeScript, Vite, Tailwind CSS, and Lucide frontend
-- API connection status in a professional dashboard shell
-- Modular structure prepared for future observer, reviewer, and citizen features
+## API
+- `POST /api/auth/token`, `GET /api/auth/me`
+- Signed-in users: `GET /api/observations`, `POST /api/observations`
+- Reviewers: `POST /api/observations/{id}/review` with a decision and note
+- `GET /api/health`
 
-## Repository structure
-
-```text
-civicvoice/
-├── backend/
-├── frontend/
-├── docs/
-├── .gitignore
-└── README.md
-```
-
-## Prerequisites
-
-- Python 3.11+
-- Node.js 20+
-- npm 10+
-
-## Backend setup
-
+## Invite accounts
+From `backend` with `JWT_SECRET_KEY` configured:
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m app.cli create-user --role observer
+python -m app.cli create-user --role reviewer
 ```
+The CLI securely prompts for email and password (minimum 12 characters). Share credentials through a secure channel. Email delivery and password reset are not part of this hackathon prototype.
 
-Health endpoint: `http://localhost:8000/api/health`
+## Run locally
+Requirements: Python 3.11+, Node 20+, npm 10+.
+Backend: install `backend/requirements.txt`, copy `backend/.env.example` to `backend/.env`, replace the JWT secret with a random value, then from `backend` run `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`.
+Frontend: from `frontend`, run `npm install`, copy `.env.example` to `.env`, then `npm run dev`. Citizen resources are public; observations require sign-in.
 
-Run backend tests:
-
-```bash
-cd backend
-pytest
-```
-
-## Frontend setup
-
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
-
-Open `http://localhost:5173`.
-
-## Environment variables
-
-Backend values are in `backend/.env.example`. The frontend API URL is `VITE_API_BASE_URL` in `frontend/.env.example`.
-
-## Architectural decisions
-
-- Pydantic Settings provides typed environment loading.
-- SQLAlchemy uses SQLite for development and exposes a session dependency for future APIs.
-- FastAPI routers keep system and domain endpoints modular.
-- Tailwind CSS v4 is integrated through the official Vite plugin.
-- No authentication or fake election data is included in this phase.
+Before public deployment, add production-grade rate limiting, account recovery, managed secrets, database migrations, and a security review. Avoid personal details in report text.

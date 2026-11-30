@@ -1,10 +1,15 @@
-import { DashboardLayout } from "./layouts/DashboardLayout";
+import { useEffect, useState, type FormEvent } from "react";
+import { DashboardLayout, type DashboardSection } from "./layouts/DashboardLayout";
 import { DashboardPage } from "./pages/DashboardPage";
-
+import { CitizenResourcesPage } from "./pages/CitizenResourcesPage";
+import { signIn, type SignedInUser } from "./services/authService";
+function currentSection(): DashboardSection { return window.location.hash === "#resources" ? "resources" : "observations"; }
 export default function App() {
-  return (
-    <DashboardLayout>
-      <DashboardPage />
-    </DashboardLayout>
-  );
+ const [section,setSection]=useState<DashboardSection>(currentSection());
+ const [session,setSession]=useState<{token:string;user:SignedInUser}|null>(null);
+ const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
+ useEffect(()=>{const update=()=>setSection(currentSection());window.addEventListener("hashchange",update);return()=>window.removeEventListener("hashchange",update);},[]);
+ async function login(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");try{const result=await signIn(email,password);setSession({token:result.access_token,user:result.user});setPassword("");}catch(err){setError(err instanceof Error?err.message:"Sign in failed");}finally{setBusy(false);}}
+ const body=section==="resources"?<CitizenResourcesPage/>:session?<><div className="mx-auto max-w-7xl px-5 pt-4 text-right"><span className="mr-3 text-xs text-slate-600">{session.user.email} · {session.user.role}</span><button onClick={()=>setSession(null)} className="text-xs font-semibold text-emerald-800 underline">Sign out</button></div><DashboardPage token={session.token} userRole={session.user.role}/></>:<div className="mx-auto max-w-lg px-5 py-16"><div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">Invite-only workspace</p><h1 className="mt-2 text-2xl font-bold">Sign in to CivicVoice</h1><p className="mt-2 text-sm text-slate-600">Observation reporting is for invited observers and reviewers. Public sign-up is disabled.</p><form className="mt-6 space-y-4" onSubmit={login}><label className="block text-sm">Email<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2"/></label><label className="block text-sm">Password<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2"/></label>{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}<button disabled={busy} className="w-full rounded-lg bg-emerald-900 px-4 py-3 text-sm font-semibold text-white">{busy?"Signing in…":"Sign in"}</button></form><a href="#resources" className="mt-5 inline-block text-sm text-emerald-800 underline">Continue to public citizen resources</a></div></div>;
+ return <DashboardLayout activeSection={section}>{body}</DashboardLayout>;
 }

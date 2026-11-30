@@ -15,17 +15,17 @@ export function ApiStatusCard({ status }: { status: ApiStatus }) {
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
             <CircleCheck className="h-4 w-4" /> Connected
           </div>
-          <p class="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500">
             {status.health.application_name} · API v{status.health.api_version}
           </p>
         </div>
       )}
       {status.state === "offline" && (
-        <div class="mt-3">
+        <div className="mt-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-red-700">
             <CircleX className="h-4 w-4" /> Offline
           </div>
-          <p class="mt-1 text-xs text-slate-500">{status.message}</p>
+          <p className="mt-1 text-xs text-slate-500">{status.message}</p>
         </div>
       )}
     </section>
